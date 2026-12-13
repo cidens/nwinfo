@@ -820,16 +820,7 @@ VOID CAtaSmart::Init(BOOL useWmi, BOOL advancedDiskSearch, PBOOL flagChangeDisk,
 		
 		DebugPrint(_T("CAtaSmart::Init WMI on - Start"));
 
-		bool initWmi = true;
-		CDnpService	cService;
-	
-		if(! cService.IsServiceRunning(_T("Winmgmt")))
-		{
-			DebugPrint(_T("Waiting... Winmgmt"));
-			initWmi = cService.EasyStart(_T("Winmgmt"));
-		}
-
-		if(initWmi)
+		if(IsWmiRunning())
 		{
 			try
 			{
@@ -10585,7 +10576,7 @@ BOOL CAtaSmart::GetSmartThresholdWmi(ATA_SMART_INFO* asi)
 
 BOOL CAtaSmart::GetSmartInfoWmi(DWORD type, ATA_SMART_INFO* asi)
 {
-	if(asi->PnpDeviceId.IsEmpty())
+	if(asi->PnpDeviceId.IsEmpty() || !IsWmiRunning())
 	{
 		return FALSE;
 	}

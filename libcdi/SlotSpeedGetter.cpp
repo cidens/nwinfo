@@ -6,6 +6,7 @@
 /*---------------------------------------------------------------------------*/
 
 #include "stdafx.h"
+#include "DnpService.h"
 #include "SlotSpeedGetter.h"
 #include <wbemcli.h>
 #include <comutil.h>
@@ -68,6 +69,8 @@ CString GetStringValueFromQuery(IWbemServices* pIWbemServices, const CString que
 
 CString GetDeviceIDFromPhysicalDriveID(const INT physicalDriveId, const BOOL IsKernelVerEqualOrOver6)
 {
+	if (!IsWmiRunning())
+		return CString();
 	const CString query2findstorage = L"ASSOCIATORS OF {Win32_DiskDrive.DeviceID='\\\\.\\PhysicalDrive%d'} WHERE ResultClass=Win32_PnPEntity";
 	const CString query2findcontroller = L"ASSOCIATORS OF {Win32_PnPEntity.DeviceID='%s'} WHERE AssocClass=Win32_SCSIControllerDevice";
 	CString query;

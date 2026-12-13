@@ -6,6 +6,7 @@
 /*---------------------------------------------------------------------------*/
 
 #include "../stdafx.h"
+#include "../DnpService.h"
 #include "OsInfoFx.h"
 #include "UtilityFx.h"
 
@@ -1181,6 +1182,8 @@ void GetOsName(CString& osFullName, CString& name, CString& version, CString& ar
 
 void GetOsNameWmi(CString& osName)
 {
+	if (!IsWmiRunning())
+		return;
 	CString query = _T("Select * from Win32_OperatingSystem");
 	
 	IWbemLocator*			pIWbemLocator = NULL;

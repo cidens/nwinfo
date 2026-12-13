@@ -262,6 +262,8 @@ UINT
 NWL_GetSystemFirmwareTable(DWORD FirmwareTableProviderSignature, DWORD FirmwareTableID,
 	PVOID pFirmwareTableBuffer, DWORD BufferSize)
 {
+	if (FirmwareTableProviderSignature == 'ACPI' && FirmwareTableID == ACPI_SIG('M', 'S', 'D', 'M'))
+		return 0;
 	UINT(WINAPI * NT6GetSystemFirmwareTable)
 		(DWORD FirmwareTableProviderSignature, DWORD FirmwareTableID, PVOID pFirmwareTableBuffer, DWORD BufferSize) = NULL;
 	HMODULE hMod = GetModuleHandleW(L"kernel32");
@@ -436,6 +438,9 @@ PVOID NWL_GetAcpiByAddr(DWORD_PTR Addr, DWORD TableId)
 		if (WR0_RdMmIo(NWLC->NwDrv, Addr + i, &tmp.raw[i / sizeof(uint32_t)], sizeof(uint32_t)) != 0)
 			return NULL;
 	}
+	// Skip the OEM key table before reading the payload.
+	if (memcmp(tmp.hdr.Signature, "MSDM", 4) == 0)
+		return NULL;
 	if (TableId && TableId != ACPI_SIG(tmp.hdr.Signature[0], tmp.hdr.Signature[1], tmp.hdr.Signature[2], tmp.hdr.Signature[3]))
 		return NULL;
 	if (tmp.hdr.Length < sizeof(DESC_HEADER))

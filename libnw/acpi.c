@@ -664,7 +664,8 @@ PrintTableInfo(PNODE pNode, DESC_HEADER* Hdr)
 	if (!Hdr)
 		return NULL;
 	const UINT32 dwSignature = ACPI_SIG(Hdr->Signature[0], Hdr->Signature[1], Hdr->Signature[2], Hdr->Signature[3]);
-	if (NWLC->AcpiTable && NWLC->AcpiTable != dwSignature)
+	if (dwSignature == ACPI_SIG('M', 'S', 'D', 'M') ||
+		(NWLC->AcpiTable && NWLC->AcpiTable != dwSignature))
 		return NULL;
 	PNODE tab = PrintTableHeader(pNode, Hdr);
 	switch (dwSignature)
