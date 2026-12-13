@@ -7,6 +7,7 @@
 #include <pathcch.h>
 #include <shlobj.h>
 
+#ifndef NWINFO_ASSET_ONLY
 #define WR0_ENABLE_CPUZ_162     1
 #define WR0_ENABLE_NWHWIO       1
 #define WR0_ENABLE_WINRING0_120 0
@@ -359,6 +360,8 @@ struct wr0_drv_t* WR0_OpenDriver(void)
 	}
 	return NULL;
 }
+
+#endif
 
 void WR0_CloseDriver(struct wr0_drv_t* drv)
 {

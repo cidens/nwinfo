@@ -199,6 +199,14 @@ PNODE_ATT NWL_NodeAttrSet(PNODE node, LPCSTR key, LPCSTR value, INT flags)
 	if (!node || !key)
 		return NULL;
 
+#ifdef NWINFO_ASSET_ONLY
+	// GUID shares its formatting flag with ordinary quoted text such as PCI BDF.
+	if (strcmp(key, "System UUID") == 0 || strcmp(key, "UUID") == 0 ||
+		strcmp(key, "GPT GUID") == 0 || strcmp(key, "GUID") == 0 ||
+		strcmp(key, "Active Power Scheme") == 0 || strcmp(key, "Serial Number (Raw)") == 0)
+		return NULL;
+#endif
+
 	if (!NWLC->HumanSize && (flags & NAFLG_FMT_HUMAN_SIZE))
 		flags |= NAFLG_FMT_NUMERIC;
 

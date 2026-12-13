@@ -602,7 +602,7 @@
     <ClCompile Include="usb.c" />
     <ClCompile Include="utils.c" />
   </ItemGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(NWinfoAssetOnly)'!='true'">
     <CopyFileToFolders Include="..\ioctl\pawn\AMDFamily0F.bin">
       <FileType>Document</FileType>
     </CopyFileToFolders>
@@ -652,6 +652,11 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">true</ExcludedFromBuild>
     </ResourceCompile>
   </ItemGroup>
+  <ItemDefinitionGroup Condition="'$(NWinfoAssetOnly)'=='true'">
+    <ClCompile>
+      <PreprocessorDefinitions>NWINFO_ASSET_ONLY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\packages\YY.NuGet.Import.Helper.1.0.2\build\native\YY.NuGet.Import.Helper.targets" Condition="Exists('..\packages\YY.NuGet.Import.Helper.1.0.2\build\native\YY.NuGet.Import.Helper.targets')" />

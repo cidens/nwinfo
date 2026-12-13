@@ -82,14 +82,22 @@ VOID NW_Init(PNWLIB_CONTEXT pContext)
 	NWLC->ErrLog = NULL;
 	if (NWL_IsAdmin() != TRUE)
 		NWL_NodeAppendMultiSz(&NWLC->ErrLog, "Administrator required");
+#ifdef NWINFO_ASSET_ONLY
+	NWLC->NwDrv = NULL;
+#else
 	if (NWL_ObtainPrivileges(SE_SYSTEM_ENVIRONMENT_NAME) != ERROR_SUCCESS)
 		NWL_NodeAppendMultiSz(&NWLC->ErrLog, "SeSystemEnvironmentPrivilege required");
 	if (NWL_ObtainPrivileges(SE_LOAD_DRIVER_NAME) != ERROR_SUCCESS)
 		NWL_NodeAppendMultiSz(&NWLC->ErrLog, "SeLoadDriverPrivilege required");
 
 	NWLC->NwDrv = WR0_OpenDriver();
+#endif
 	NWLC->NwSmbios = NWL_GetSmbios();
+#ifdef NWINFO_ASSET_ONLY
+	NWLC->NwSmart = (NWLC->DiskFlags & NW_DISK_NO_SMART) ? NULL : cdi_create_smart();
+#else
 	NWLC->NwSmart = cdi_create_smart();
+#endif
 	NWLC->NwSmartFlags = CDI_FLAG_DEFAULT;
 	NWLC->NwCpuRaw = calloc(1, sizeof(struct cpu_raw_data_array_t));
 	NWLC->NwCpuid = calloc(1, sizeof(struct system_id_t));
@@ -140,8 +148,10 @@ VOID NW_Print(LPCSTR lpFileName)
 		NW_Disk(TRUE);
 	if (NWLC->EdidInfo)
 		NW_Edid(TRUE);
+#ifndef NWINFO_ASSET_ONLY
 	if (NWLC->NetInfo)
 		NW_Network(TRUE);
+#endif
 	if (NWLC->MainboardInfo)
 		NW_Mainboard(TRUE);
 	if (NWLC->PciInfo)
@@ -152,8 +162,10 @@ VOID NW_Print(LPCSTR lpFileName)
 		NW_System(TRUE);
 	if (NWLC->UsbInfo)
 		NW_Usb(TRUE);
+#ifndef NWINFO_ASSET_ONLY
 	if (NWLC->SpdInfo)
 		NW_Spd(TRUE);
+#endif
 	if (NWLC->BatteryInfo)
 		NW_Battery(TRUE);
 	if (NWLC->UefiInfo)
@@ -162,8 +174,10 @@ VOID NW_Print(LPCSTR lpFileName)
 		NW_NetShare(TRUE);
 	if (NWLC->AudioInfo)
 		NW_Audio(TRUE);
+#ifndef NWINFO_ASSET_ONLY
 	if (NWLC->PublicIpInfo)
 		NW_PublicIp(TRUE);
+#endif
 	if (NWLC->ProductPolicyInfo)
 		NW_ProductPolicy(TRUE);
 	if (NWLC->GpuInfo)

@@ -338,6 +338,54 @@ nwinfo_invalid_param_handler(const wchar_t* expr, const wchar_t* func, const wch
 	abort();
 }
 
+#ifdef NWINFO_ASSET_ONLY
+#include <fcntl.h>
+#include <io.h>
+
+// The A4 build can only send the fixed inventory to a local one-shot pipe.
+static FILE*
+OpenAssetPipe(LPCSTR path)
+{
+	static const char prefix[] = "\\\\.\\pipe\\NWinfo-A4-";
+	if (path && strcmp(path, "-") == 0)
+		return GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) == FILE_TYPE_PIPE ? stdout : NULL;
+	if (!path || strncmp(path, prefix, sizeof(prefix) - 1) != 0)
+		return NULL;
+	LPCSTR id = path + sizeof(prefix) - 1;
+	if (strlen(id) != 32 || strspn(id, "0123456789abcdef") != 32)
+		return NULL;
+	HANDLE pipe = CreateFileA(path, GENERIC_WRITE, 0, NULL, OPEN_EXISTING,
+		SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, NULL);
+	if (pipe == INVALID_HANDLE_VALUE)
+		return NULL;
+	int fd = _open_osfhandle((intptr_t)pipe, _O_WRONLY | _O_BINARY);
+	if (fd < 0)
+	{
+		CloseHandle(pipe);
+		return NULL;
+	}
+	FILE* stream = _fdopen(fd, "wb");
+	if (!stream)
+		_close(fd);
+	return stream;
+}
+
+static BOOL
+IsAssetOption(LPCSTR arg)
+{
+	static const char* const allowed[] =
+	{
+		"--format=json", "--cp=UTF8", "--driver=NONE", "--board", "--smbios=0,1,2,3,4,17",
+		"--cpu", "--gpu", "--pci=03", "--display", "--battery",
+		"--disk=hd,phys,no-vol,no-smart", "--disk=hd,phys,no-vol",
+	};
+	for (size_t i = 0; i < ARRAYSIZE(allowed); i++)
+		if (strcmp(arg, allowed[i]) == 0)
+			return TRUE;
+	return strncmp(arg, "--output=", 9) == 0;
+}
+#endif
+
 int main(int argc, char* argv[])
 {
 	_set_invalid_parameter_handler(nwinfo_invalid_param_handler);
@@ -345,6 +393,11 @@ int main(int argc, char* argv[])
 	init_memory_leak_check();
 #endif
 
+#ifdef NWINFO_ASSET_ONLY
+	for (int i = 1; i < argc; i++)
+		if (!IsAssetOption(argv[i]))
+			return ERROR_INVALID_PARAMETER;
+#endif
 	BOOL bSetCodePage = FALSE;
 	LPCSTR lpFileName = NULL;
 	ZeroMemory(&nwContext, sizeof(NWLIB_CONTEXT));
@@ -613,6 +666,19 @@ int main(int argc, char* argv[])
 		else
 			nwContext.CodePage = CP_ACP;
 	}
+#ifdef NWINFO_ASSET_ONLY
+	// Fail closed if option parsing did not establish the inventory disk filters.
+	const UINT64 required = NW_DISK_HD | NW_DISK_PHYS | NW_DISK_NO_VOL;
+	if (!nwContext.DiskInfo || (nwContext.DiskFlags & required) != required)
+		return ERROR_INVALID_PARAMETER;
+	nwContext.NwFile = OpenAssetPipe(lpFileName);
+	if (!nwContext.NwFile)
+		return ERROR_OPEN_FAILED;
+	lpFileName = NULL;
+	nwContext.NwFormat = FORMAT_JSON;
+	nwContext.CodePage = CP_UTF8;
+	nwContext.DriverName = "NONE";
+#endif
 	(void)CoInitializeEx(0, COINIT_APARTMENTTHREADED);
 	NW_Init(&nwContext);
 	NW_Print(lpFileName);

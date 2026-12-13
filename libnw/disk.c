@@ -813,7 +813,11 @@ DWORD NWL_GetDriveInfoList(BOOL bIsCdRom, BOOL bGetVolume, PHY_DRIVE_INFO** pDri
 			TrimString(pInfo[i].SerialNumber);
 		}
 
-		GetDiskPartMap(hDrive, bIsCdRom, &pInfo[i]);
+#ifdef NWINFO_ASSET_ONLY
+		pInfo[i].PartMap = PARTITION_STYLE_RAW;
+		if (bGetVolume)
+#endif
+			GetDiskPartMap(hDrive, bIsCdRom, &pInfo[i]);
 
 next_drive:
 		if (pDevDesc)

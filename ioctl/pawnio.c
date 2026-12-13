@@ -8,6 +8,7 @@
 #include "ioctl_priv.h"
 #include "libnw.h"
 
+#ifndef NWINFO_ASSET_ONLY
 BOOL
 WR0_CheckPawnIO(void)
 {
@@ -57,6 +58,8 @@ WR0_InstallPawnIO(void)
 #endif
 	return WR0_CheckPawnIO();
 }
+
+#endif
 
 int WR0_ExecPawn(struct wr0_drv_t* drv, struct pio_mod_t* mod, LPCSTR fn,
 	const ULONG64* in, SIZE_T in_size,

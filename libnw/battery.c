@@ -283,10 +283,12 @@ PrintBatteryName(PNODE pb, HANDLE* hb, BATTERY_QUERY_INFORMATION* pbqi)
 	if (DeviceIoControl(hb, IOCTL_BATTERY_QUERY_INFORMATION, pbqi, sizeof(BATTERY_QUERY_INFORMATION),
 		wName, sizeof(wName), &dwOut, NULL))
 		NWL_NodeAttrSet(pb, "Name", NWL_Ucs2ToUtf8(wName), 0);
+#ifndef NWINFO_ASSET_ONLY
 	pbqi->InformationLevel = BatteryUniqueID;
 	if (DeviceIoControl(hb, IOCTL_BATTERY_QUERY_INFORMATION, pbqi, sizeof(BATTERY_QUERY_INFORMATION),
 		wName, sizeof(wName), &dwOut, NULL))
 		NWL_NodeAttrSet(pb, "ID", NWL_Ucs2ToUtf8(wName), 0);
+#endif
 }
 
 static void

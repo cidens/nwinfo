@@ -153,7 +153,7 @@ static const char* GetDxVersionStr(uint32_t version)
 	case D3D_FEATURE_LEVEL_9_2: return "9.2";
 	case D3D_FEATURE_LEVEL_9_1: return "9.1";
 	case D3D_FEATURE_LEVEL_1_0_CORE: return "Core";
-	case D3D_FEATURE_LEVEL_1_0_GENERIC: return "Generic";
+	case 0x100: return "Generic"; // D3D_FEATURE_LEVEL_1_0_GENERIC (SDK 26100+)
 	default: return "Unknown";
 	}
 }
