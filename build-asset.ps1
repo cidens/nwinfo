@@ -5,12 +5,13 @@ param(
 	[string]$MSBuild,
 	[string]$Nuget = 'nuget.exe',
 	[string]$PackageSource,
-	[string]$VersionFile = (Join-Path $PSScriptRoot 'asset-version.txt')
+	[string]$VersionFile = (Join-Path $PSScriptRoot 'asset-version.txt'),
+	[datetime]$BuildDate = [DateTime]::Now,
+	[switch]$VersionedZip
 )
 $ErrorActionPreference = 'Stop'
 $OutputDir = [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir))
 $dist = Join-Path $OutputDir 'NWinfo-A4-x64'
-if ((Test-Path -LiteralPath $dist) -or (Test-Path -LiteralPath "$dist.zip")) { throw '请换用新的输出目录，避免混入旧文件。' }
 if (!$MSBuild) {
 	$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 	$MSBuild = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.Component.MSBuild -find 'MSBuild\Current\Bin\MSBuild.exe' | Select-Object -First 1
@@ -46,6 +47,11 @@ try {
 	$reader = [IO.StreamReader]::new($counter, $utf8, $true, 1024, $true)
 	try { $number = $reader.ReadToEnd().Trim() } finally { $reader.Dispose() }
 	if ($number -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw '版本文件应为 1.0.0 这样的三段版本号。' }
+	$version = $number + '-' + $BuildDate.ToString('yyyyMMdd',[Globalization.CultureInfo]::InvariantCulture)
+	$archive = if ($VersionedZip) { "$dist-$version.zip" } else { "$dist.zip" }
+	if ((Test-Path -LiteralPath $dist) -or (Test-Path -LiteralPath $archive) -or (Test-Path -LiteralPath "$archive.sha256")) {
+		throw '请换用新的输出目录，避免混入旧文件。'
+	}
 	$current = [version]$number
 	$next = $current.ToString(2) + '.' + ($current.Build + 1)
 
@@ -70,7 +76,6 @@ try {
 		"$web\runtimes\win-x64\native\WebView2Loader.dll","$web\LICENSE.txt","$web\NOTICE.txt" -Destination "$dist\WebView2"
 
 	# 桌面和网页共用模板标题。在生成校验清单前只修改输出副本。
-	$version = $number + '-' + [DateTime]::Now.ToString('yyyyMMdd',[Globalization.CultureInfo]::InvariantCulture)
 	$htmlPath = Join-Path $dist 'asset-report.html'
 	$html = [IO.File]::ReadAllText($htmlPath)
 	$marker = ' · NWinfo</title>'
@@ -84,21 +89,21 @@ try {
 	[IO.File]::WriteAllLines("$dist\SHA256SUMS.txt", [string[]]$manifest, $utf8)
 	Add-Type -AssemblyName System.IO.Compression.FileSystem
 	# Windows PowerShell 5.1 的 CreateFromDirectory 默认使用反斜杠，显式使用 ZIP 目录分隔符。
-	$zip = [IO.Compression.ZipFile]::Open("$dist.zip", 'Create', [Text.Encoding]::UTF8)
+	$zip = [IO.Compression.ZipFile]::Open($archive, 'Create', [Text.Encoding]::UTF8)
 	try {
 		foreach ($file in Get-ChildItem -LiteralPath $dist -File -Recurse | Sort-Object FullName) {
 			$entry = 'NWinfo-A4-x64/' + $file.FullName.Substring($dist.Length+1).Replace('\','/')
 			[void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $entry, 'Optimal')
 		}
 	} finally { $zip.Dispose() }
-	$sha = (Get-FileHash -Algorithm SHA256 -LiteralPath "$dist.zip").Hash.ToLowerInvariant()
-	[IO.File]::WriteAllText("$dist.zip.sha256",$sha + '  NWinfo-A4-x64.zip' + [Environment]::NewLine,$utf8)
+	$sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant()
+	[IO.File]::WriteAllText("$archive.sha256",$sha + '  ' + [IO.Path]::GetFileName($archive) + [Environment]::NewLine,$utf8)
 	$bytes = $utf8.GetBytes($next + [Environment]::NewLine)
 	$counter.Position = 0
 	$counter.Write($bytes, 0, $bytes.Length)
 	$counter.SetLength($bytes.Length)
 	$counter.Flush($true)
-	Write-Output "便携包已生成 $dist.zip  版本 $version"
+	Write-Output "便携包已生成 $archive  版本 $version"
 	Write-Output "SHA-256 $sha"
 } finally {
 	if ($counter) { $counter.Dispose() }

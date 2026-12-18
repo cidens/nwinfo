@@ -240,6 +240,14 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 日常操作见[使用说明](./使用说明.md)。以下步骤用于构建和验证 Windows x64 便携包。
 
+### 从 GitHub Actions 下载便携版
+
+推送到 `master` 后，独立工作流「资产盘点便携版」自动构建 x64 Release，也可以在 Actions 页面手动运行。在成功记录的 Artifacts 区域分别下载 `NWinfo-A4-x64-版本号.zip` 和同名 `.sha256` 文件。解压 ZIP 后运行 `asset-report.cmd`。通用版仍由原有 MSBuild 工作流生成。
+
+云端以 `asset-version.txt` 为起点，修订号加上本工作流运行序号减一，日期取北京时间。失败的运行也占用序号，重跑同一次运行沿用修订号。云端不会回写版本文件，本地手动打包时请留意与云端版本重复。
+
+工作流运行页面和隐私测试，解压成品核对文件与标题版本，并用模拟数据验证登记读写和 Edge 无头 PDF 导出。只上传 ZIP 和校验文件。
+
 ### 专用包构建
 
 使用 Windows PowerShell 5.1、NuGet 和 VS 2022 Build Tools，安装 MSVC v143、ATL、MFC 和 Windows SDK 10.0.22621.0。脚本通过 `nwinfo.sln` 重建所需的 x64 Release 项目。通用版仍使用默认的 v145 工具集。
@@ -252,7 +260,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 - **产物**　输出目录包含 `NWinfo-A4-x64` 文件夹、同名 ZIP 和外部 SHA-256 校验文件。启动时会核对包内运行文件。分发时使用原始 ZIP，避免带入“登记资料”或导出的 PDF。
 - **工具路径**　可用 `-MSBuild` 和 `-Nuget` 指定工具，用 `-PackageSource` 指向已备齐依赖的本地 NuGet 源。通用版打包脚本只附带独立 HTML 模板。
-- **版本号**　`asset-version.txt` 记录下次打包的版本，初始值为 `1.0.0`。桌面窗口和网页标签显示 `主版本.次版本.修订号-YYYYMMDD`。日期取打包当天，成功生成 ZIP 和校验文件后修订号加一，跨日不重置。
+- **版本号**　`asset-version.txt` 记录下次打包的版本，初始值为 `1.0.0`。桌面窗口和网页标签显示 `主版本.次版本.修订号-YYYYMMDD`。日期取打包当天，成功生成 ZIP 和校验文件后修订号加一，跨日不重置。指定 `-VersionedZip` 可将版本号加入 ZIP 和校验文件名，`-BuildDate` 可指定打包日期。
 - **临时构建目录**　用 `-VersionFile` 指向固定的版本文件，或在打包成功后把更新过的版本文件同步回源码目录。多个任务共用同一文件时，构建脚本独占该文件。
 
 ### 采集约束

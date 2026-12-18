@@ -1,0 +1,68 @@
+name: 资产盘点便携版
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    # 专用构建依赖 VS 2022、v143 和 Windows SDK 10.0.22621.0。
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 检查清单、便签和隐私约束
+        run: node --test tests/asset-report.test.cjs
+
+      - name: 构建并打包 x64 Release
+        id: build
+        run: |
+          $base = [version](Get-Content -Raw asset-version.txt).Trim()
+          $number = $base.ToString(2) + '.' + ($base.Build + [int]$env:GITHUB_RUN_NUMBER - 1)
+          $date = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'China Standard Time')
+          $counter = Join-Path $env:RUNNER_TEMP 'asset-version.txt'
+          Set-Content -LiteralPath $counter -Value $number -Encoding ascii
+          .\build-asset.ps1 -OutputDir .\dist -VersionFile $counter -BuildDate $date -VersionedZip
+          $version = $number + '-' + $date.ToString('yyyyMMdd')
+          "version=$version", "zip=dist/NWinfo-A4-x64-$version.zip" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding ascii
+
+      - name: 解压校验成品并测试模拟采集、登记和 PDF 导出
+        env:
+          ARCHIVE: ${{ steps.build.outputs.zip }}
+          VERSION: ${{ steps.build.outputs.version }}
+          # 使用无桌面会话的 Edge 导出路径。
+          SSH_CONNECTION: ci
+        run: |
+          $sha = (Get-FileHash -LiteralPath $env:ARCHIVE -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content -LiteralPath "$env:ARCHIVE.sha256") -cne "$sha  $([IO.Path]::GetFileName($env:ARCHIVE))") {
+            throw 'ZIP checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $env:ARCHIVE -DestinationPath .\verify
+          $package = (Resolve-Path .\verify\NWinfo-A4-x64).Path
+          $html = [IO.File]::ReadAllText("$package\asset-report.html")
+          if (!$html.Contains("NWinfo $env:VERSION</title>")) { throw 'Title version mismatch' }
+          .\tests\asset-report.test.ps1 -PackageDir $package -PreviewPdf "$env:RUNNER_TEMP\preview.pdf"
+
+      - name: 上传便携版 ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.build.outputs.zip }}
+          archive: false
+          if-no-files-found: error
+
+      - name: 上传 SHA-256 校验文件
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.build.outputs.zip }}.sha256
+          archive: false
+          if-no-files-found: error
