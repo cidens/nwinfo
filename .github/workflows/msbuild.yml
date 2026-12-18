@@ -98,13 +98,8 @@ jobs:
         Copy-PackageFiles -TargetFolder "PKG" -Driver "PAWNIO"
         Copy-PackageFiles -TargetFolder "PKGLite" -Driver "NWHWIO"
 
-    - name: Run Test
-      shell: pwsh
-      run: |
-        .\PKG\nwinfo.exe --format=JSON --output=report.json --cp=UTF8 --human --bin=HEX `
-                         --sys --cpu --net --acpi --smbios --disk --display --pci --usb --spd `
-                         --battery --uefi --shares --audio --public-ip --product-policy `
-                         --gpu --font --device
+    - name: 检查资产清单与隐私约束
+      run: node --test tests/asset-report.test.cjs
 
     - name: Create ZIPs
       run: |
@@ -128,7 +123,6 @@ jobs:
       with:
         name: NWinfo Library
         path: |
-          report.json
           LICENSE
           libcpuid\COPYING
           libcpuid\libcpuid.h
