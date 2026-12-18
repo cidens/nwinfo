@@ -134,6 +134,15 @@ cdi_get_bool(CDI_SMART * ptr, INT index, enum CDI_ATA_BOOL attr)
 	case CDI_BOOL_SSD_NVME:
 		return (ptr->vars[index].DiskVendorId == CAtaSmart::SSD_VENDOR_NVME) ? TRUE : FALSE;
 	case CDI_BOOL_SMART:
+#ifdef NWINFO_ASSET_ONLY
+		if (ptr->vars[index].DiskVendorId == CAtaSmart::SSD_VENDOR_NVME)
+		{
+			const auto& log = ptr->vars[index].SmartReadData;
+			// Bridges may return an empty or all-ones page even on a successful read.
+			if ((log[0] == 0 || log[0] == 0xFF) && memcmp(log, log + 1, sizeof(log) - 1) == 0)
+				return FALSE;
+		}
+#endif
 		return ptr->vars[index].IsSmartSupported;
 	case CDI_BOOL_LBA48:
 		return ptr->vars[index].IsLba48Supported;
@@ -395,6 +404,16 @@ cdi_get_smart_value(CDI_SMART * ptr, INT index, INT attr, BOOL hex)
 	}
 	else if (ptr->vars[index].DiskVendorId == CAtaSmart::SSD_VENDOR_NVME)
 	{
+#ifdef NWINFO_ASSET_ONLY
+		// NVMe MediaErrors is a 128-bit little-endian counter. The ATA view only retains six bytes.
+		if (hex && data->Id == 0x0E)
+		{
+			const BYTE* log = ptr->vars[index].SmartReadData;
+			for (int i = 15; i >= 0; --i)
+				cstr.AppendFormat(L"%02X", static_cast<unsigned>(log[160 + i]));
+			return cs_to_wcs(cstr);
+		}
+#endif
 		raw = ((UINT64)data->Reserved << 48) +
 			((UINT64)data->RawValue[5] << 40) +
 			((UINT64)data->RawValue[4] << 32) +

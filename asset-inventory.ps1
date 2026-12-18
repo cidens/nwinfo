@@ -53,6 +53,44 @@ function Select-InventoryFields($Item, [string]$Names) {
 	return $row
 }
 
+# SMART 编号有重叠。先核对 libcdi 格式和指标名称，再提取清单所需的标量。
+function Add-InventoryDiskHealth($Item, [hashtable]$Row) {
+	if ($Item.'SMART Format' -eq 'RawValues(7)') {
+		$fields = @{
+			'01' = 'Critical Warning'
+			'03' = 'Available Spare'
+			'04' = 'Available Spare Threshold'
+			'0E' = 'Media and Data Integrity Errors'
+		}
+		foreach ($id in $fields.Keys) {
+			$key = $fields[$id]
+			$value = $Item."SMART $id"
+			if ($value -isnot [string] -or $value -notmatch ('^([a-f0-9]{14}|[a-f0-9]{32})\s+' + $key + '$')) { continue }
+			# 用十进制字符串保留 128 位计数精度，前导零避免按有符号数解释。
+			$number = [bigint]::Parse(('0' + $Matches[1]), [Globalization.NumberStyles]::AllowHexSpecifier)
+			if ($id -eq '0E') { $Row[$key] = $number.ToString() }
+			elseif ($number -le 255) { $Row[$key] = [int]$number }
+		}
+		return
+	}
+	# SATA 的扇区计数、主机报告错误和备用块分别保留，不能相加或当作 NVMe 字段。
+	$names = @{
+		'05' = @('Reallocated Sectors', 'Reallocated Sectors? Count')
+		'C5' = @('Pending Sectors', 'Current Pending Sector Count')
+		'C6' = @('Uncorrectable Sectors', 'Uncorrectable Sectors? Count')
+		'BB' = @('Reported Errors', '(?:Reported Uncorrectable Errors?|Uncorrectable Error Count)')
+		'A1' = @('Spare Blocks', '(?:Number of )?Valid Spare Blocks')
+		'B4' = @('Spare Blocks', 'Unused Reserved Block Count \(Total\)')
+	}
+	foreach ($id in $names.Keys) {
+		$value = $Item."SMART $id"
+		$key, $label = $names[$id]
+		if ($value -is [string] -and $value -match ('^\s*\d{1,3}\s+\d{1,3}\s+(?:\d{1,3}|---)\s+([a-f0-9]{12})\s+' + $label + '\s*$')) {
+			$Row[$key] = [Convert]::ToInt64($Matches[1], 16)
+		}
+	}
+}
+
 function ConvertTo-Inventory($Raw, [string]$Presence, [bool]$Smart) {
 	$data = @{
 		libnw = [string]$Raw.libnw
@@ -79,9 +117,13 @@ function ConvertTo-Inventory($Raw, [string]$Presence, [bool]$Smart) {
 		}
 	}
 	$disk = 'HW Name|Vendor ID|Product ID|Size|Type|Serial Number|SSD'
-	if ($Smart) { $disk += '|Health Status|Temperature (C)|Power On Time (Hours)|Power On Count|Total Host Writes' }
+	if ($Smart) {
+		$data.SmartRequested = $true
+		$disk += '|Health Status|Temperature (C)|Power On Time (Hours)|Power On Count|Total Host Writes'
+	}
 	$data.Disks = @(foreach ($item in $Raw.Disks) {
 		$row = Select-InventoryFields $item $disk
+		if ($Smart) { Add-InventoryDiskHealth $item $row }
 		if (!$row.'Serial Number' -and $item.'Serial Number (Raw)' -is [string]) {
 			$row['Serial Number'] = $item.'Serial Number (Raw)'
 		}

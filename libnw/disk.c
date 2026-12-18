@@ -900,7 +900,16 @@ PrintSmartInfo(PNODE node, CDI_SMART* ptr, INT index)
 
 	if (index < 0)
 		return;
-	cdi_update_smart(ptr, index);
+#ifdef NWINFO_ASSET_ONLY
+	// Use the single snapshot read at enumeration for all NVMe health fields.
+	if (cdi_get_bool(ptr, index, CDI_BOOL_SSD_NVME))
+	{
+		if (!cdi_get_bool(ptr, index, CDI_BOOL_SMART))
+			return;
+	}
+	else
+#endif
+		cdi_update_smart(ptr, index);
 
 	n = cdi_get_int(ptr, index, CDI_INT_TEMPERATURE);
 	if (n >= -50)
