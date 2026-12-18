@@ -17,6 +17,18 @@
 * Supports exporting in JSON, YAML, and HTML formats.
 * Gathers information directly without relying on WMI.
 
+## 中文 A4 资产清单
+
+在 Windows 10/11 x64 上完整解压专用 ZIP，双击 `asset-report.cmd`。程序会采集本机硬件，默认关闭底层驱动、SPD 和主动 SMART 探测。
+
+- **登记归档**　选择“完整资产清单”，填写后点“保存登记”。下次在同一台电脑上打开该目录中的程序，即可继续编辑。
+- **贴机箱**　选择“机箱硬件便签”，用 A4 纸按 100% 比例打印，沿黑框裁剪。常规尺寸为 90 × 60 mm。
+- **已有检测文件**　用浏览器打开 [HTML 模板](./asset-report.html) 并导入 NWinfo JSON，可打印或另存 PDF。导入的数据不会写入本机登记。
+
+[使用说明](./docs/使用说明.md) · [构建与验证](./docs/README.md#中文-a4-资产清单) · [专用构建脚本](./build-asset.ps1)
+
+下方下载链接提供通用版，自动采集和保存登记需要专用包。
+
 ## Download
 
 - [Latest Release](https://github.com/a1ive/nwinfo/releases/latest)
