@@ -15,6 +15,7 @@ $FilesToCopy = @(
 	"LICENSE",
 	"README.pdf",
 	"hw_report.ps1",
+	"asset-report.html",
 	"ids\jep106.ids",
 	"gnwinfo\gnwinfo.ini"
 )
